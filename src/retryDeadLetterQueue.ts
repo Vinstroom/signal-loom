@@ -22,7 +22,26 @@ export class RetryDeadLetterQueueError extends Error {
   ) {
     super(message, cause);
     this.name = 'RetryDeadLetterQueueError';
-    this.dlqMessage = dlqMessage ? normalizeString(dlqMessage) : undefined;
-    this.dlqMessageId = dlqMessageId ? normalizeString(dlqMessageId) : undefined;
+    this.normalizeProps();
+  }
+
+  /**
+   * Normalize and set `dlqMessage` and `dlqMessageId` properties.
+   */
+  private normalizeProps() {
+    this.dlqMessage = this.dlqMessage ? normalizeString(this.dlqMessage) : undefined;
+    this.dlqMessageId = this.dlqMessageId ? normalizeString(this.dlqMessageId) : undefined;
+  }
+
+  /**
+   * Create a statistical summary of this error for rate shaping and delivery logs.
+   * @returns An object containing statistics about this error.
+   */
+  public getStats(): { retryAttempts: number; dlqMessageId: string; errorType: string } {
+    return {
+      retryAttempts: this.retryAttempts,
+      dlqMessageId: this.dlqMessageId ?? 'N/A',
+      errorType: this.name,
+    };
   }
 }
