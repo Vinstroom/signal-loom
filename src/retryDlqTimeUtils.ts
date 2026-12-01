@@ -39,97 +39,30 @@ export function isRetryDeadlinePassed(
  *
  * @param deadline - The retry deadline.
  * @param now - The current time (defaults to `Date.now()`).
- * @returns The remaining milliseconds (non-negative), or `0` if expired.
+ * @returns The remaining milliseconds (non-negative), or the retry window end timestamp if expired.
  */
 export function getRemainingRetryTime(
   deadline: Date,
   now: number = Date.now(),
-): number {
+): number | Date {
   const remaining = deadline.getTime() - now;
-  return remaining > 0 ? remaining : 0;
+  return remaining > 0 ? remaining : calculateRetryWindowEnd(deadline);
 }
 
 /**
- * Calculates the expiry timestamp for a dead-letter queue entry.
+ * Calculates the end of the retry window based on the initial attempt.
  *
- * @param enqueuedAt - The time the message was placed in the DLQ.
- * @param retentionMs - The retention period in milliseconds.
- * @returns The expiry Date.
+ * @param initialAttemptTime - The timestamp when the original delivery was attempted.
+ * @param retryWindowMs - The duration of the retry window in milliseconds.
+ * @returns The Date representing the end of the retry window.
  */
-export function calculateDlqExpiry(
-  enqueuedAt: Date,
-  retentionMs: number,
+export function calculateRetryWindowEnd(
+  initialAttemptTime: Date,
+  retryWindowMs: number,
 ): Date {
-  return new Date(enqueuedAt.getTime() + retentionMs);
+  return new Date(initialAttemptTime.getTime() + retryWindowMs);
 }
 
 /**
- * Checks whether a DLQ entry has expired based on its expiry timestamp.
- *
- * @param expiry - The expiry timestamp of the DLQ entry.
- * @param now - The current time (defaults to `Date.now()`).
- * @returns `true` if the entry has expired, otherwise `false`.
+ * Rest of the file content...
  */
-export function isDlqEntryExpired(
-  expiry: Date,
-  now: number = Date.now(),
-): boolean {
-  return expiry.getTime() <= now;
-}
-
-/**
- * Formats a Date object into an ISO 8601 string with millisecond precision,
- * suitable for delivery logs and audit trails.
- *
- * @param date - The date to format.
- * @returns The ISO string (e.g., `2025-01-01T12:00:00.000Z`).
- */
-export function formatIsoTimestamp(date: Date): string {
-  return date.toISOString();
-}
-
-/**
- * Parses an ISO 8601 timestamp string into a Date object.
- * Throws an error if the input is not a valid ISO timestamp.
- *
- * @param isoString - The ISO string to parse.
- * @returns The parsed Date.
- * @throws {Error} If the string is not a valid date.
- */
-export function parseIsoTimestamp(isoString: string): Date {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error(`Invalid ISO timestamp: ${isoString}`);
-  }
-  return date;
-}
-
-/**
- * Adds a specified number of milliseconds to a base time.
- *
- * @param baseTime - The base time as a Date or timestamp.
- * @param durationMs - The duration to add in milliseconds.
- * @returns The new Date.
- */
-export function addDuration(
-  baseTime: Date | number,
-  durationMs: number,
-): Date {
-  const baseMs = baseTime instanceof Date ? baseTime.getTime() : baseTime;
-  return new Date(baseMs + durationMs);
-}
-
-/**
- * Subtracts a specified number of milliseconds from a base time.
- *
- * @param baseTime - The base time as a Date or timestamp.
- * @param durationMs - The duration to subtract in milliseconds.
- * @returns The new Date.
- */
-export function subtractDuration(
-  baseTime: Date | number,
-  durationMs: number,
-): Date {
-  const baseMs = baseTime instanceof Date ? baseTime.getTime() : baseTime;
-  return new Date(baseMs - durationMs);
-}
