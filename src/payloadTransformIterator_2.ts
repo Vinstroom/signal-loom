@@ -28,6 +28,15 @@ export function createPayloadTransformIterator<T>(
 ): PayloadTransformIterator<T> {
   let index = 0;
 
+  const signatureVerification: (payload: T) => T = (payload) => {
+    // Simple signature verification: check if payload has a 'signature' field
+    if (!('signature' in payload)) {
+      throw new Error('Payload must have a signature for verification');
+    }
+
+    return payload;
+  };
+
   return {
     next(payload: T): T | undefined {
       if (index === transforms.length) {
