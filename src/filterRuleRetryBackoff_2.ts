@@ -1,6 +1,16 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
+ * Custom error type for filtering rules.
+ */
+class FilterRuleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FilterRuleError';
+  }
+}
+
+/**
  * Compute exponential backoff delay in milliseconds.
  * @param attempt - zero-based attempt number.
  * @param baseMs - base delay in ms (default 1000).
@@ -29,29 +39,33 @@ export interface FilterRuleRetryBackoffOptions {
  * the last error if all retries are exhausted.
  *
  * @example
- * const response = await filterRuleRetryBackoff(
+ * const response = await filterRuleRetryBackoff<T>(
  *   () => fetch('https://example.com/webhook'),
  *   { maxRetries: 3 },
- *   (err) => err instanceof HttpError && err.status >= 500
+ *   (error) => error instanceof FilterRuleError
  * );
  */
 export async function filterRuleRetryBackoff<T>(
   fn: () => Promise<T>,
   options: FilterRuleRetryBackoffOptions,
-  shouldRetry: (error: unknown) => boolean,
+  shouldRetry: (error: Error) => boolean,
 ): Promise<T> {
   const { maxRetries, baseDelayMs = 1000, maxDelayMs = 30000 } = options;
 
-  let lastError: unknown;
+  let lastError: Error;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       return await fn();
     } catch (error: unknown) {
+      if (!(error instanceof Error)) {
+        throw new FilterRuleError('Unexpected non-error thrown');
+      }
+
       lastError = error;
 
-      if (attempt >= maxRetries || !shouldRetry(error)) {
-        throw error;
+      if (attempt >= maxRetries || !shouldRetry(lastError)) {
+        throw lastError;
       }
 
       const delayMs = computeDelay(attempt, baseDelayMs, maxDelayMs);
