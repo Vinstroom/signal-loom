@@ -16,7 +16,7 @@ export class PayloadTransformEmitter extends EventEmitter {
    * Emitted when a payload transform rule is applied successfully.
    * @event 'apply'
    */
-  onApplyListener(listener: (rule: string) => void): this {
+  onApplyListener(listener: (score: number, rule: string) => void): this {
     return this.on('apply', listener);
   }
 
@@ -26,6 +26,23 @@ export class PayloadTransformEmitter extends EventEmitter {
    */
   onApplyErrorListener(listener: (error: Error, rule: string) => void): this {
     return this.on('applyError', listener);
+  }
+
+  /**
+   * Score and validate signature of a payload transform rule.
+   *
+   * @param rule - The rule to score and validate.
+   * @returns A tuple containing the score (0-1) and whether the rule is valid.
+   */
+  private scoreSignature(rule: string): [number, boolean] {
+    // Assume that valid rules have a fixed pattern, e.g., start with 'sig:'
+    if (!rule.startsWith('sig:')) {
+      return [0, false];
+    }
+
+    // Calculate a simple scoring mechanism based on rule length
+    const lengthScore = Math.min(1, rule.length / 10); // Rules longer than 10 characters get a full score
+    return [lengthScore, true];
   }
 
   /**
@@ -39,15 +56,23 @@ export class PayloadTransformEmitter extends EventEmitter {
   }
 
   /**
-   * Apply a payload transform rule and emit 'apply' or 'applyError' event.
+   * Apply a payload transform rule, score its signature, and emit 'apply' or 'applyError' event.
    * @param rule - The rule to apply.
    * @returns this for chaining.
    */
   apply(rule: string): this {
+    const [score, isValid] = this.scoreSignature(rule);
+
+    if (!isValid) {
+      const error = new Error(`Rule is not valid: ${rule}`);
+      this.emit('applyError', error, rule);
+      return this;
+    }
+
     try {
       // Assume the rule is valid and apply it here.
-      const modifiedPayload = `Transformed: ${rule}`;
-      this.emit('apply', modifiedPayload);
+      const modifiedPayload = `Transformed: ${rule} (Score: ${score.toFixed(2)})`;
+      this.emit('apply', score, modifiedPayload);
     } catch (error) {
       this.emit('applyError', error, rule);
     }
