@@ -1,19 +1,25 @@
+import { format, ISO_8601_FULL } from 'date-fns-tz';
+
 /**
- * Formats a dead-letter queue message for logging or external processing.
+ * Extracts and enhances the dead-letter queue message for logging or external processing.
  *
- * @param dlqMessage - The dead-letter queue message to format.
- * @param timestampFormat - The date format for the timestamp (default: ISO 8601).
- * @returns The formatted dead-letter queue message.
+ * @param dlqMessage - The dead-letter queue message to process.
+ * @param timestampFormat - The date format for the timestamp (default: ISO 8601 with timezone).
+ * @returns The processed dead-letter queue message.
  */
-export const retryDlqFormatter = (
+export const processDlqMessage = (
   dlqMessage: { topic: string; message: string; timestamp: Date },
-  timestampFormat: string = 'YYYY-MM-DD HH:mm:ss.SSS'
+  timestampFormat: string = ISO_8601_FULL
 ) => {
   const { topic, message, timestamp } = dlqMessage;
+
+  // Ensure timestamp is valid, if not, use current UTC timestamp
+  const timestampToUse = timestamp instanceof Date && !isNaN(timestamp.getTime()) ? timestamp : new Date();
+
   return {
     topic,
     message,
-    timestamp: timestamp.toISOString(),
-    formattedTimestamp: timestamp.toLocaleString('en-US', { timezone: 'UTC', format: timestampFormat }),
+    timestamp: timestampToUse.toISOString(),
+    formattedTimestamp: format(timestampToUse, timestampFormat),
   };
 };
