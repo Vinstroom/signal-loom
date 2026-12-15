@@ -1,3 +1,5 @@
+import { DateTime } from 'luxon'; // Added
+
 /**
  * Creates a throttled iterator that controls the rate of event emission based on a configured rate limit.
  *
@@ -12,20 +14,18 @@ export function* createRateShapingThrottleIterator(
   durationMs: number
 ): IterableIterator<any> {
   const buffer: Array<any> = [];
-  let startTime: number = Date.now();
-  let emittedCount: number = 0;
+  const startTime = DateTime.local(); // Use Luxon for better date/time utilities
 
   for (const value of iterator) {
-    if (emittedCount < limit) {
+    if (buffer.length < limit) {
       buffer.push(value);
-      emittedCount++;
-    } else if (Date.now() - startTime >= durationMs) {
-      startTime = Date.now();
-      emittedCount = 0;
+    } else if (startTime.plus({ milliseconds: durationMs }).diffNow().as('milliseconds') >= 0) {
+      // Reset buffer and emitted count when rate limit duration has passed
+      startTime.setToNow();
       buffer.length = 0;
     }
 
-    if (emittedCount <= limit) {
+    if (buffer.length <= limit) {
       yield* buffer;
     }
   }
