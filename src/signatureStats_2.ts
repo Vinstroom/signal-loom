@@ -16,6 +16,11 @@ export interface SignatureStats {
    * Total number of signature verifications that failed.
    */
   verificationsFailed: number;
+
+  /**
+   * Consecutive failed signature verifications.
+   */
+  failedInARow: number;
 }
 
 /**
@@ -26,6 +31,7 @@ export function initSignatureStats(): SignatureStats {
     verificationsAttempted: 0,
     verificationsPassed: 0,
     verificationsFailed: 0,
+    failedInARow: 0,
   };
 }
 
@@ -40,9 +46,24 @@ export function updateSignatureStats(stats: SignatureStats, result: boolean): Si
 
   if (result) {
     updatedStats.verificationsPassed++;
+    updatedStats.failedInARow = 0;
   } else {
     updatedStats.verificationsFailed++;
+    updatedStats.failedInARow++;
   }
 
   return updatedStats;
+}
+
+/**
+ * Generates an infinite iterator yielding 'failedInARow' count for each failed verification.
+ * @param stats Current signature statistics.
+ * @yield 'failedInARow' count.
+ */
+export function* countFailedInARow(stats: SignatureStats): Generator<number> {
+  while (true) {
+    if (stats.failedInARow > 0) {
+      yield stats.failedInARow;
+    }
+  }
 }
