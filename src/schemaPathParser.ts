@@ -54,6 +54,16 @@ export function parseSchemaPath(expression: string): PathSegment[] {
     const key = expression.slice(keyStart, i);
     segments.push({ key });
 
+    // Skip any signature verification steps attached to this key.
+    while (i < expression.length && expression[i] === '!') {
+      if (expression[i + 1] === '!') {
+        i += 2; // Skip '!!' for ignoring signature verification.
+      } else {
+        // Signature verification not supported for now.
+        throw new SchemaPathParseError('Unsupported signature verification', i);
+      }
+    }
+
     // Consume any bracket indices attached to this key.
     while (i < expression.length && expression[i] === '[') {
       const open = i;
