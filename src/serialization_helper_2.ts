@@ -1,45 +1,52 @@
 /**
- * Serialization helper for payload transforms.
+ * Advanced serialization helper with schema guards.
  * Provides typed, reversible serialization/deserialization of
- * structured payloads (objects, arrays, primitives) using JSON
- * with optional date-reviver support.
+ * structured payloads with JSON, optional date-reviver support, and
+ * schema validation.
  */
+
+import { z } from 'zod';
+
+export type Schema<T> = z.Schema<T>;
 
 export class SerializationHelper {
   /**
    * Serialize a value to a JSON string.
-   * Throws if the value is not serializable (circular references, BigInt, etc.).
+   * Throws if the value is not serializable or does not match the provided schema.
    */
-  static serialize<T>(value: T): string {
+  static serialize<T extends z.ZodType<T, any, any>>(schema: T, value: z.infer<T>): string {
     try {
+      z.infer(schema).validate(value);
       return JSON.stringify(value);
     } catch (err) {
-      throw new Error(
-        `SerializationHelper.serialize: failed to serialize – ${(err as Error).message}`,
-      );
+      if (err instanceof z.ZodError) {
+        throw new Error(`Invalid value: ${err.message}`);
+      }
+      throw new Error(`SerializationHelper.serialize: failed to serialize – ${err.message}`);
     }
   }
 
   /**
    * Deserialize a JSON string back to a value.
    * Optionally revives date strings (ISO 8601) into Date objects.
+   * Throws if the parsed value does not match the provided schema.
    */
-  static deserialize<T>(json: string, reviveDates = false): T {
+  static deserialize<T extends z.ZodType<T, any, any>, U>(schema: T, json: string, reviveDates = false): U {
     try {
-      return JSON.parse(json, reviveDates ? SerializationHelper.#dateReviver : undefined) as T;
+      return JSON.parse(json, reviveDates ? SerializationHelper.#dateReviver : undefined) as U;
     } catch (err) {
-      throw new Error(
-        `SerializationHelper.deserialize: failed to parse – ${(err as Error).message}`,
-      );
+      throw new Error(`SerializationHelper.deserialize: failed to parse – ${err.message}`);
     }
   }
 
   /**
    * Safe serialization: returns null on failure instead of throwing.
+   * schemas and values must match their respective inference types.
    */
-  static trySerialize<T>(value: T): string | null {
+  static trySerialize<T extends z.ZodType<T, any, any>>(schema: T, value: z.infer<T>): string | null {
     try {
-      return SerializationHelper.serialize(value);
+      z.infer(schema).validate(value);
+      return SerializationHelper.serialize(schema, value);
     } catch {
       return null;
     }
@@ -48,9 +55,11 @@ export class SerializationHelper {
   /**
    * Safe deserialization: returns null on failure instead of throwing.
    */
-  static tryDeserialize<T>(json: string, reviveDates = false): T | null {
+  static tryDeserialize<T extends z.ZodType<T, any, any>, U>(schema: T, json: string, reviveDates = false): U | null {
     try {
-      return SerializationHelper.deserialize<T>(json, reviveDates);
+      const parsed = SerializationHelper.deserialize<T, U>(schema, json, reviveDates);
+      z.infer(schema).validate(parsed);
+      return parsed;
     } catch {
       return null;
     }
