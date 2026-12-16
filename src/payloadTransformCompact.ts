@@ -6,7 +6,7 @@ import type { SchemaGuardResult } from './schemaGuardConfig.js';
  * to reduce memory overhead when processing large batches of webhook payloads.
  */
 export interface PayloadTransformCompact {
-  guardResult: SchemaGuardResult;
+  guardResult: SchemaGuardResult; // Used for quick, in-memory access to schema validation results
   transformType: TransformType;
   timestamp: number;
   ruleIndex: number;
@@ -30,7 +30,8 @@ export const getCurrentTimestamp = (): number => Date.now();
 /**
  * Create a compact payload transform record from raw inputs.
  *
- * - Use `getCurrentTimestamp` for timestamp.
+ * - Uses `Date.now()` for increased performance.
+ * - Guard result is included for quick, in-memory access to schema validation results.
  * - Clamp ruleIndex and sizes to valid ranges.
  * - Returns a minimal object to reduce allocation overhead.
  */
