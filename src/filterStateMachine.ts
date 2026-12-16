@@ -8,11 +8,22 @@ import { FilterState } from './filterState';
 export type TimeBasedFilterRule = FilterRule & { cronExpression: string };
 
 /**
+ * Normalizes a cron expression by removing leading/trailing whitespaces and converting it to lowercase.
+ * @param cronExpression - The cron expression to normalize.
+ * @returns The normalized cron expression.
+ */
+export const normalizeCronExpression = (cronExpression: string) =>
+  cronExpression.trim().toLowerCase();
+
+/**
  * The FilterStateMachine manages the state associated with filtering rules.
  */
 export class FilterStateMachine {
   /**
    * Create a new instance of FilterStateMachine with the initial state.
+   * @param filterRule - The filter rule to apply.
+   * @param eventEmitter - The event emitter to use for state changes.
+   * @param cronValidator - A function that validates a cron expression.
    */
   public constructor(
     private readonly filterRule: TimeBasedFilterRule,
@@ -32,7 +43,6 @@ export class FilterStateMachine {
 
   /**
    * Applies the filtering rules and progresses the state machine.
-   *
    * @param payload - The payload to apply the filtering rules to.
    * @returns A promise that resolves with the result of the filtering process.
    */
@@ -50,13 +60,13 @@ export class FilterStateMachine {
 
   /**
    * Applies the filter rule to the given payload if it is within the specified time frame.
-   *
    * @param payload - The payload to apply the filter rule to.
    * @returns The result of the filtering process.
    */
   private async applyFilterRule(payload: unknown): Promise<unknown> {
     const now = new Date();
-    if (this.isValidTime(now, this.filterRule.cronExpression)) {
+    const isValid = this.isValidTime(now, this.filterRule.cronExpression);
+    if (isValid) {
       const result = await this.filterRule.apply(payload);
       this.state = FilterState.Filtered;
       return result;
@@ -68,14 +78,12 @@ export class FilterStateMachine {
 
   /**
    * Checks if the given time is valid according to the specified cron expression.
-   *
    * @param time - The time to check.
    * @param cronExpression - The cron expression to validate against.
    * @returns True if the time is valid, false otherwise.
    */
   private isValidTime(time: Date, cronExpression: string): boolean {
-    // Use a cron validator library or implement custom validation logic here
-    // This is a placeholder for a more complex validation logic
-    return true;
+    const normalizedCronExpression = normalizeCronExpression(cronExpression);
+    return this.cronValidator(normalizedCronExpression);
   }
 }
