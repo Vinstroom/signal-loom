@@ -28,11 +28,18 @@ class RetryBackoffEmitter extends EventEmitter {
     };
   }
 
-  private getDelay(): number {
+  /**
+   * Calculates the delay for the next retry with a human-readable string representation.
+   * @returns An object containing the delay in milliseconds and a string representation.
+   */
+  private getDelay(): { delay: number, humanReadable: string } {
     const { attemptCount, options } = this;
     const baseDelay = options.initialDelay + (attemptCount - 1) * options.delayIncrease;
     const randomDelay = baseDelay * options.randomFactor;
-    return Math.min(baseDelay + randomDelay, options.maxDelay);
+    const delay = Math.min(baseDelay + randomDelay, options.maxDelay);
+    const readableDelay = `${Math.floor(delay / 1000)} seconds${delay % 1000 ? ` (${delay % 1000} ms)` : ''}`;
+
+    return { delay, humanReadable: readableDelay };
   }
 
   /** Emit an event with retry and backoff strategy. */
@@ -42,11 +49,13 @@ class RetryBackoffEmitter extends EventEmitter {
         if (err) {
           this.attemptCount++;
           if (this.attemptCount <= this.options.maxAttempts) {
+            const { delay, humanReadable } = this.getDelay();
             setTimeout(() => {
+              console.log(`Retrying event ${event} in ${humanReadable}...`);
               this.emitWithRetry(event, ...args)
                 .then(resolve)
                 .catch(reject);
-            }, this.getDelay());
+            }, delay);
           } else {
             reject(err);
           }
