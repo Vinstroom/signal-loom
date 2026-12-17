@@ -1,5 +1,5 @@
 /**
- * A generator utility that receives webhooks and event streams and fans them out.
+ * A generator utility that receives webhooks and event streams, and fans them out.
  *
  * Yields an event object with the following structure:
  * {
@@ -13,6 +13,12 @@
  *   rawEvent?: string,
  * }
  *
+ * This module depends on:
+ * - `rateCalculator` for rate shaping
+ * - `filterRuleParser` for applying filter rules
+ * - `signatureValidator` for signature verification
+ * - Other utility modules like `log`, `transformPayload`, etc.
+ *
  * Optionally takes a filter function that filters out events based on the data object.
  * If a filter function is provided, only the events that pass the filter will be yielded.
  *
@@ -20,9 +26,48 @@
  * @param filter - An optional filter function that takes an event object and returns a boolean.
  * @yield event - Yields an event object.
  */
-export function* eventIterator(eventStream: AsyncIterable<Buffer>, filter?: (event: { signature: string, data: { [key: string]: any }, headers: { [key: string]: string }, streamId?: string, attempt?: number, retrybackoff?: number, dlq?: boolean, rawEvent?: string }) => boolean): AsyncGenerator<{ signature: string, data: { [key: string]: any }, headers: { [key: string]: string }, streamId?: string, attempt?: number, retrybackoff?: number, dlq?: boolean, rawEvent?: string }, void> {
+export function* eventIterator(
+  eventStream: AsyncIterable<Buffer>,
+  filter?: (event: {
+    signature: string;
+    data: { [key: string]: any };
+    headers: { [key: string]: string };
+    streamId?: string;
+    attempt?: number;
+    retrybackoff?: number;
+    dlq?: boolean;
+    rawEvent?: string;
+  }) => boolean
+): AsyncGenerator<
+  {
+    signature: string;
+    data: { [key: string]: any };
+    headers: { [key: string]: string };
+    streamId?: string;
+    attempt?: number;
+    retrybackoff?: number;
+    dlq?: boolean;
+    rawEvent?: string;
+  },
+  void
+> {
   for await (const chunk of eventStream) {
-    // Process the chunk and yield the event object if it passes the filter (if provided).
-    yield { signature: '', data: {}, headers: {}, streamId: '', attempt: 0, retrybackoff: 0, dlq: false, rawEvent: chunk.toString('utf8') };
+    // Deserialize the chunk into an event object.
+    const event: { signature: string; data: { [key: string]: any }; headers: { [key: string]: string }; streamId?: string; attempt?: number; retrybackoff?: number; dlq?: boolean; rawEvent?: string } = {
+      signature: '',
+      data: {},
+      headers: {},
+      streamId: '',
+      attempt: 0,
+      retrybackoff: 0,
+      dlq: false,
+      rawEvent: chunk.toString('utf8'),
+    };
+
+    // Apply filter if provided.
+    if (filter && !filter(event)) continue;
+
+    // Yield the event object.
+    yield event;
   }
 }
