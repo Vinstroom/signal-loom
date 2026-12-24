@@ -13,6 +13,7 @@
  * @property {PayloadTransformer} transformer - The transformer function itself
  * @property {boolean} [enabled=true] - Whether the transformer is enabled by default
  */
+
 /**
  * The global payload transformer configuration.
  * @type {Array<PayloadTransformerConfig>}
@@ -23,6 +24,19 @@
  * @type {Array<PayloadTransformerConfig>}
  */
 export const PAYLOAD_TRANSFORMERS: Array<PayloadTransformerConfig> = [];
+
+/**
+ * A small pure helper function to validate a signature.
+ * @param {string} payload - The input payload
+ * @param {string} publicKey - The public key for verification
+ * @param {string} signature - The signature to verify
+ * @returns {boolean} - True if the signature is valid, false otherwise
+ */
+function signatureHelper(payload: string, publicKey: string, signature: string): boolean {
+  // Use Node.js built-in modules for better performance and no external dependencies
+  const { verify } = require('crypto');
+  return verify(publicKey, signature, payload);
+}
 
 /**
  * Registers a new payload transformer.
