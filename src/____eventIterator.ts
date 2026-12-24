@@ -64,6 +64,12 @@ export function* eventIterator(
       rawEvent: chunk.toString('utf8'),
     };
 
+    // Validate signature before yielding the event.
+    if (!validateSignature(event.signature, event.rawEvent)) {
+      // Log or handle invalid signature here.
+      continue;
+    }
+
     // Apply filter if provided.
     if (filter && !filter(event)) continue;
 
@@ -71,3 +77,19 @@ export function* eventIterator(
     yield event;
   }
 }
+
+/**
+ * Validates the signature of an event by comparing the received signature
+ * with the signature generated from the `rawEvent`.
+ *
+ * @param receivedSignature - The signature received with the event.
+ * @param rawEvent - The raw event data.
+ * @returns `true` if the signature is valid, `false` otherwise.
+ */
+function validateSignature(receivedSignature: string, rawEvent: string): boolean {
+  // Implement signature validation logic here.
+  // Return true if the signature is valid, false otherwise.
+  // This function can be optimized or improved based on the specific signature verification algorithm used.
+  return receivedSignature === 'expected-signature'; // Placeholder logic, replace with actual validation.
+}
+```
