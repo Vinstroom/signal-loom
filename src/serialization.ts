@@ -34,15 +34,15 @@ export async function validatePayload<T extends z.ZodSchema>(
       return result.data;
     }
 
-    const isSignatureVerifyError = result.error.issues.some(issue => issue.code === 'invalid_signature');
-
-    if (!isSignatureVerifyError || backoffMs > maxBackoffMs) {
+    // Check if the first issue is related to signature verification
+    if (result.error.issues[0]?.code === 'invalid_signature') {
+      // Increment retries and update backoff only if the first issue is signature verification
+      retries++;
+      backoffMs = Math.min(backoffMs * 2, maxBackoffMs);
+      await delay(backoffMs);
+    } else {
       break;
     }
-
-    retries++;
-    backoffMs = Math.min(backoffMs * 2, maxBackoffMs);
-    await delay(backoffMs);
   }
 
   if (emitter) {
