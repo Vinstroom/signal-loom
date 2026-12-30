@@ -10,29 +10,30 @@ type FilterStateTransition = {
   from: FilterState;
   to: FilterState;
   event: 'MATCH' | 'MISMATCH';
+  condition?: (extraData: any) => boolean;
   action?: () => void;
 };
 
 const stateTransitions: FilterStateTransition[] = [
   { from: FilterState.IDLE, to: FilterState.MATCH, event: 'MATCH' },
   { from: FilterState.IDLE, to: FilterState.MISMATCH, event: 'MISMATCH' },
-  { from: FilterState.MATCH, to: FilterState.IDLE, event: 'MISMATCH' },
-  { from: FilterState.MISMATCH, to: FilterState.IDLE, event: 'MATCH' },
+  { from: FilterState.MATCH, to: FilterState.IDLE, event: 'MISMATCH', condition: (data) => data.level !== 'info' },
+  { from: FilterState.MISMATCH, to: FilterState.IDLE, event: 'MATCH', action: () => console.log('Reverted from mismatch.') },
 ];
 
 class FilterStateMachine {
   private state = FilterState.IDLE;
 
-  public processEvent(event: 'MATCH' | 'MISMATCH', action?: () => void): void {
+  public processEvent(event: 'MATCH' | 'MISMATCH', extraData?: any): void {
     const transition = stateTransitions.find(
       (transition) =>
-        transition.from === this.state && transition.event === event
+        transition.from === this.state && transition.event === event && (!transition.condition || transition.condition(extraData))
     );
 
     if (transition) {
       this.state = transition.to;
-      if (action) {
-        action();
+      if (transition.action) {
+        transition.action();
       }
     }
   }
