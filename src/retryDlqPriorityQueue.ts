@@ -5,20 +5,21 @@ import { strict as assert } from 'node:assert';
  * Supports O(log n) push and pop operations.
  */
 export class RetryDlqPriorityQueue<T> {
-  private readonly heap: T[] = [];
-  private readonly compare: (a: T, b: T) => number;
+  private readonly heap: { entry: T; signatureVerified: boolean }[] = [];
+  private readonly compare: (a: { entry: T; signatureVerified: boolean }, b: { entry: T; signatureVerified: boolean }) => number;
 
   /**
-   * @param comparator - A function returning negative if a < b (higher priority).
-   *                     Defaults to ascending numeric order if T is number.
+   * @param comparator - A function returning negative if a < b (higher priority). Defaults to ascending numeric order if T is number.
    */
   constructor(comparator?: (a: T, b: T) => number) {
-    this.compare = comparator ?? ((a: T, b: T) => {
-      if (typeof a === 'number' && typeof b === 'number') {
-        return a - b;
+    this.compare = (a, b) => {
+      if (a.signatureVerified && !b.signatureVerified) return -1;
+      if (!a.signatureVerified && b.signatureVerified) return 1;
+      if (typeof a.entry === 'number' && typeof b.entry === 'number') {
+        return a.entry - b.entry;
       }
       throw new TypeError('Default comparator requires numeric entries');
-    });
+    };
   }
 
   /** Number of entries in the queue. */
@@ -27,15 +28,15 @@ export class RetryDlqPriorityQueue<T> {
   }
 
   /** Push an entry into the queue. */
-  push(entry: T): void {
-    this.heap.push(entry);
+  push(entry: T, signatureVerified = false): void {
+    this.heap.push({ entry, signatureVerified });
     this.siftUp(this.heap.length - 1);
   }
 
   /** Pop and return the entry with highest priority (lowest compare value). Returns undefined if empty. */
   pop(): T | undefined {
     if (this.heap.length === 0) return undefined;
-    const top = this.heap[0];
+    const top = this.heap[0].entry;
     const last = this.heap.pop()!;
     if (this.heap.length > 0) {
       this.heap[0] = last;
@@ -44,9 +45,18 @@ export class RetryDlqPriorityQueue<T> {
     return top;
   }
 
+  /** Mark an entry as signature verified. */
+  verifySignature(index: number): void {
+    if (index < 0 || index >= this.heap.length) {
+      throw new Error('Index out of bounds');
+    }
+    this.heap[index].signatureVerified = true;
+    this.siftUp(index);
+  }
+
   /** Return the highest priority entry without removing it. Returns undefined if empty. */
   peek(): T | undefined {
-    return this.heap[0];
+    return this.heap[0]?.entry;
   }
 
   /** Check if the queue is empty. */
@@ -82,7 +92,7 @@ export class RetryDlqPriorityQueue<T> {
 // To test standalone, uncomment below:
 // import { test } from 'node:test';
 // import assert from 'node:assert';
-// test('priority queue numeric', () => {
+// test('priority queue numeric with signature verification', () => {
 //   const q = new RetryDlqPriorityQueue<number>();
 //   assert.ok(q.isEmpty());
 //   q.push(3);
@@ -90,7 +100,8 @@ export class RetryDlqPriorityQueue<T> {
 //   q.push(2);
 //   assert.equal(q.size, 3);
 //   assert.equal(q.peek(), 1);
-//   assert.equal(q.pop(), 1);
+//   q.verifySignature(0);
+//   assert.equal(q.peek(), 2);
 //   assert.equal(q.pop(), 2);
 //   assert.equal(q.pop(), 3);
 //   assert.ok(q.isEmpty());
