@@ -1,32 +1,40 @@
-import { DateTime } from 'luxon'; // Added
+import { DateTime } from 'luxon';
+import { createRetryIterator } from './retryIterator'; // Import retry iterator
 
 /**
- * Creates a throttled iterator that controls the rate of event emission based on a configured rate limit.
+ * Creates a throttled and retrying iterator that controls the rate of event emission based on a configured rate limit.
+ * If an event is rejected due to rate limiting, it will be retried.
  *
- * @param {IterableIterator<any>} iterator - The source iterator to throttle.
+ * @param {IterableIterator<any>} iterator - The source iterator to throttle and retry.
  * @param {number} limit - The maximum number of events to emit in the given duration.
  * @param {number} durationMs - The duration in milliseconds over which `limit` events can be emitted.
- * @returns {IterableIterator<any>} A throttled iterator that emits events at the configured rate.
+ * @param {number} maxRetries - Maximum number of retries for rate-shaped events.
+ * @returns {IterableIterator<any>} A throttled and retrying iterator that emits events at the configured rate.
  */
 export function* createRateShapingThrottleIterator(
   iterator: IterableIterator<any>,
   limit: number,
-  durationMs: number
+  durationMs: number,
+  maxRetries: number
 ): IterableIterator<any> {
   const buffer: Array<any> = [];
-  const startTime = DateTime.local(); // Use Luxon for better date/time utilities
+  const startTime = DateTime.local();
+  let retryCount = 0;
 
-  for (const value of iterator) {
+  for (const value of createRetryIterator(iterator, maxRetries)) {
     if (buffer.length < limit) {
       buffer.push(value);
     } else if (startTime.plus({ milliseconds: durationMs }).diffNow().as('milliseconds') >= 0) {
-      // Reset buffer and emitted count when rate limit duration has passed
       startTime.setToNow();
       buffer.length = 0;
     }
 
     if (buffer.length <= limit) {
       yield* buffer;
+    } else {
+      // Retry rejected events
+      yield { type: 'RETRY', value };
+      retryCount++;
     }
   }
 }
