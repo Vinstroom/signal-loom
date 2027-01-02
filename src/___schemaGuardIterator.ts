@@ -1,21 +1,61 @@
 /**
- * SchemaGuardIterator iterates over a list of payloads and validates their schemas.
+ * Base StateMachine class for shared functionality.
  */
-export class SchemaGuardIterator {
-  private readonly schemaValidator: SchemaValidator;
-  private readonly payloads: Payload[];
-  private index = 0;
+abstract class StateMachine {
+  protected abstract initialState: string;
+  protected abstract transitions: Record<string, string[]>;
+  protected currentState: string;
 
-  constructor(schemaValidator: SchemaValidator, payloads: Payload[]) {
-    this.schemaValidator = schemaValidator;
-    this.payloads = payloads;
+  constructor() {
+    this.currentState = this.initialState;
   }
 
   /**
-   * Returns the next payload along with its validation result.
-   * @returns A Promise resolving an object with `payload` and `valid` properties.
-   * @throws {Error} If the validation fails.
+   * Transitions the state machine to the next state.
    */
+  abstract nextState(): void;
+}
+
+/**
+ * Base Iterator class for shared functionality.
+ */
+abstract class Iterator {
+  protected abstract dataSource: any[];
+  protected index = 0;
+
+  abstract next(): Promise<any>;
+}
+
+/**
+ * SchemaGuardStateMachine extends the base StateMachine for schema guard specific logic.
+ */
+class SchemaGuardStateMachine extends StateMachine {
+  protected initialState = 'idle';
+  protected transitions = {
+    idle: ['active'],
+    active: ['completed'],
+  };
+
+  nextState() {
+    if (this.currentState === 'idle') {
+      this.currentState = 'active';
+    } else if (this.currentState === 'active') {
+      this.currentState = 'completed';
+    }
+  }
+}
+
+/**
+ * SchemaGuardIterator extends the base Iterator for schema guard specific logic.
+ */
+class SchemaGuardIterator extends Iterator {
+  private readonly schemaValidator: SchemaValidator;
+
+  constructor(schemaValidator: SchemaValidator, private readonly payloads: Payload[]) {
+    super();
+    this.schemaValidator = schemaValidator;
+  }
+
   async next(): Promise<{ payload: Payload; valid: boolean }> {
     if (this.index === this.payloads.length) {
       return null;
