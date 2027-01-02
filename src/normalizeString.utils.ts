@@ -1,21 +1,37 @@
-import { toLower } from 'lodash-es';
+import { isString, isNullOrUndefined } from 'lodash-es';
 
 /**
- * Normalizes a given string by converting it to lower case, removing leading/trailing spaces,
- * trimming empty strings, and handling null/undefined inputs gracefully.
+ * Normalizes a given string according to configuration and handles null/undefined or non-string inputs.
  *
  * @param {string | null | undefined} str - The string to normalize.
- * @param {boolean} [trim=false] - Whether to trim the string.
- * @returns {string | null} The normalized string, or null if the input was null or undefined.
+ * @param {NormalizeConfig} [config={}] - The normalization configuration.
+ * @returns {string | null} The normalized string, or null if the input was null, undefined, or non-string.
  */
-export const normalizeString = (str: string | null | undefined, trim = false): string | null => {
-  if (str === null || str === undefined) {
+export const normalizeString = (str: string | null | undefined, config: NormalizeConfig = {}): string | null => {
+  if (isNullOrUndefined(str) || !isString(str)) {
     return null;
   }
 
-  if (typeof str !== 'string') {
-    throw new Error('Input must be a string');
+  const { toLower = true, trim = false } = config;
+
+  if (toLower) {
+    str = str.toLowerCase();
   }
 
-  return toLower(trim ? str.trim() : str);
+  return trim ? str.trim() : str;
 };
+
+/**
+ * Configuration object for normalizing strings.
+ */
+export interface NormalizeConfig {
+  /**
+   * Whether to convert the string to lower case.
+   */
+  toLower?: boolean;
+
+  /**
+   * Whether to trim the string.
+   */
+  trim?: boolean;
+}
