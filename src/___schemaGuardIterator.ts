@@ -12,8 +12,16 @@ abstract class StateMachine {
 
   /**
    * Transitions the state machine to the next state.
+   * @throws {Error} If the transition is invalid.
    */
-  abstract nextState(): void;
+  nextState(): void {
+    const allowedNextStates = this.transitions[this.currentState];
+    if (!allowedNextStates.includes(this.currentState)) {
+      throw new Error(`Invalid transition from state "${this.currentState}"`);
+    }
+
+    this.currentState = allowedNextStates.find((state) => state !== this.currentState);
+  }
 }
 
 /**
@@ -35,14 +43,6 @@ class SchemaGuardStateMachine extends StateMachine {
     idle: ['active'],
     active: ['completed'],
   };
-
-  nextState() {
-    if (this.currentState === 'idle') {
-      this.currentState = 'active';
-    } else if (this.currentState === 'active') {
-      this.currentState = 'completed';
-    }
-  }
 }
 
 /**
