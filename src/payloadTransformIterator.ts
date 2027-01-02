@@ -10,6 +10,8 @@ export function* payloadTransformIterator<T>(
   transforms: Array<(value: T) => T | undefined>
 ): Generator<T, void, unknown> {
   let current = initial;
+  let transformStats: { [key: string]: number } = {};
+
   for (const transform of transforms) {
     const next = transform(current);
     if (next === undefined) {
@@ -17,7 +19,14 @@ export function* payloadTransformIterator<T>(
     }
     current = next;
     yield current;
+
+    // Track statistics for each transform
+    const transformName = transform.constructor.name;
+    transformStats[transformName] = (transformStats[transformName] || 0) + 1;
   }
+
+  // Log or expose transform stats after all transformations are applied
+  console.log('Transform stats:', transformStats);
 }
 
 /**
